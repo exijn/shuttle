@@ -12,7 +12,7 @@ import {
 import { APPEARANCES } from "./appearances.js";
 
 export type LobbyResult =
-  | { mode: "cpu" }
+  | { mode: "cpu"; options: MatchOptions }
   | { mode: "online"; socket: Socket; joined: RoomJoinedPayload };
 
 /** 임시 UI: 닉네임, 외형, 방 만들기/참가하기/CPU 연습만 제공한다. */
@@ -126,13 +126,13 @@ export class Lobby {
     status.style.cssText = "font-size:13px;color:#ffb3b3;min-height:18px;";
     card.appendChild(status);
 
-    cpuBtn.addEventListener("click", () => {
-      this.onReady({ mode: "cpu" });
-    });
-
     const getOptions = (): MatchOptions => ({
       targetPoints: Number(targetSelect.value) as MatchOptions["targetPoints"],
       deuce: deuceCheckbox.checked,
+    });
+
+    cpuBtn.addEventListener("click", () => {
+      this.onReady({ mode: "cpu", options: getOptions() });
     });
 
     createBtn.addEventListener("click", () => {
