@@ -6,3 +6,7 @@ export const APPEARANCES: AppearancePreset[] = [
   { id: "sky", label: "스카이", skinColor: "#f4d2ad", hairColor: "#1f1f1f", outfitColor: "#63a8ff", hatColor: "#2f6fd6" },
   { id: "sun", label: "선샤인", skinColor: "#e9b98f", hairColor: "#8a5a2b", outfitColor: "#ffd166", hatColor: "#e0a500" },
 ];
+
+export function findAppearance(id: string): AppearancePreset {
+  return APPEARANCES.find((a) => a.id === id) ?? APPEARANCES[0]!;
+}

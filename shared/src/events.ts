@@ -1,4 +1,5 @@
 import type { MatchOptions, PlayerSide, SkillId, ShotReservation } from "./types.js";
+import type { MatchState, SimEvent } from "./sim.js";
 
 /** 클라이언트 → 서버 소켓 이벤트 */
 export const ClientEvents = {
@@ -52,4 +53,29 @@ export interface SkillCastPayload {
   side: PlayerSide;
   startAt: number;
   seed: number;
+}
+
+export interface RoomCreatedPayload {
+  code: string;
+  side: PlayerSide;
+}
+
+export interface RoomJoinedPayload {
+  code: string;
+  side: PlayerSide;
+  nickname: string;
+  appearanceId: string;
+  opponentNickname: string;
+  opponentAppearanceId: string;
+  options: MatchOptions;
+}
+
+export interface RoomErrorPayload {
+  message: string;
+}
+
+export interface SnapshotPayload {
+  state: MatchState;
+  events: SimEvent[];
+  serverTime: number;
 }

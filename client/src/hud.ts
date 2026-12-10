@@ -13,6 +13,7 @@ export class Hud {
       "position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;font-family:system-ui,sans-serif;color:#fff;z-index:5;pointer-events:none;";
 
     this.scoreEl = document.createElement("div");
+    this.scoreEl.dataset.testid = "score-display";
     this.scoreEl.style.cssText = "font-size:28px;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,0.6);";
     this.root.appendChild(this.scoreEl);
 

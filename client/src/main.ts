@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { buildCourt, buildLighting } from "./court.js";
 import { blockIfMobile } from "./device.js";
 import { Game } from "./game.js";
+import { NetGame } from "./netgame.js";
+import { Lobby, type LobbyResult } from "./lobby.js";
 
 async function showVersion(): Promise<void> {
   const el = document.getElementById("version-badge");
@@ -37,24 +39,38 @@ function main(): void {
   scene.add(buildCourt());
   scene.add(buildLighting());
 
-  const game = new Game(scene, camera, app);
-
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  let lastTime = performance.now();
-  function tick(): void {
-    const now = performance.now();
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
-    game.update(dt);
-    renderer.render(scene, camera);
-    requestAnimationFrame(tick);
+  let active: Game | NetGame | null = null;
+
+  function startLoop(): void {
+    let lastTime = performance.now();
+    function tick(): void {
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      active?.update(dt);
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    }
+    tick();
   }
-  tick();
+
+  function onLobbyReady(result: LobbyResult): void {
+    lobby.hide();
+    if (result.mode === "cpu") {
+      active = new Game(scene, camera, app);
+    } else {
+      active = new NetGame(scene, camera, app, result.socket, result.joined);
+    }
+  }
+
+  const lobby = new Lobby(app, onLobbyReady);
+  startLoop();
 }
 
 main();
