@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { buildCourt, buildLighting } from "./court.js";
 import { blockIfMobile } from "./device.js";
+import { Game } from "./game.js";
 
 async function showVersion(): Promise<void> {
   const el = document.getElementById("version-badge");
@@ -36,13 +37,20 @@ function main(): void {
   scene.add(buildCourt());
   scene.add(buildLighting());
 
+  const game = new Game(scene, camera, app);
+
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  let lastTime = performance.now();
   function tick(): void {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    game.update(dt);
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
   }

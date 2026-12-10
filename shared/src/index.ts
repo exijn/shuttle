@@ -3,3 +3,7 @@ export * from "./types.js";
 export * from "./events.js";
 export * from "./trajectory.js";
 export * from "./rules.js";
+export * from "./shotPlanner.js";
+export * from "./sim.js";
+export * from "./cpu.js";
+export * from "./rng.js";

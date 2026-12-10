@@ -45,7 +45,7 @@ export interface MatchOptions {
 }
 
 export interface ShotReservation {
-  shotType: ShotType;
+  shotType: RequestedShotKey;
   /** -1..1, 좌우 코스 조준 */
   lateral: number;
   /** -1..1, 깊이 조준 (롱샷/서브에서 더 깊게/짧게) */
@@ -60,7 +60,23 @@ export interface PlayerInputIntent {
   tick: number;
 }
 
-export type RallyEndReason = "landedOut" | "netFault" | "serveFault" | "skillPoint";
+export type RallyEndReason = "landedOut" | "netFault" | "serveFault" | "unreturned" | "skillPoint";
+
+export type PlayerAnim =
+  | "idle"
+  | "run"
+  | "forehand"
+  | "backhand"
+  | "smash"
+  | "jumpSmash"
+  | "drop"
+  | "drive"
+  | "serve"
+  | "land"
+  | "stun"
+  | "panic";
+
+export type RequestedShotKey = "longShot" | "smash" | "drop" | "drive" | "serveLongHigh" | "serveShort";
 
 export interface RallyEndEvent {
   winner: PlayerSide;

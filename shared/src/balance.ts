@@ -56,7 +56,38 @@ export const HIT = {
   reservationLockTime: 0.1,
   /** 히트스톱 길이 */
   hitstopDuration: 0.06,
+  /** 닿은 것으로 칠 수 있는 최대 높이 (넉넉한 판정) */
+  maxReachHeight: 2.4,
+  /** 비행시간의 이 비율이 지나야 타격 판정을 시작한다 (너무 일찍 멀리서 치는 것 방지) */
+  earliestContactFraction: 0.45,
 } as const;
+
+/**
+ * 샷 종류별로 네트를 넘는 여유 높이(네트 높이 + 이 값). 캐주얼하게 너그럽도록 대부분 안전하게 넘기되,
+ * 드라이브만 살짝 위험해서 막 쳤을 때 네트에 걸릴 수 있게 둔다.
+ */
+export const NET_CLEARANCE_MARGIN = {
+  longShot: 0.45,
+  jumpLongShot: 0.55,
+  smash: 0.12,
+  jumpSmash: 0.18,
+  drop: 0.1,
+  drive: 0.04,
+  chanceBall: 0.7,
+  serveLongHigh: 0.5,
+  serveShort: 0.06,
+} as const;
+
+export const SHOT_RULES = {
+  /** A(스매시)를 쓸 수 있는 최소 셔틀 높이. 낮으면 드라이브로 자동 변환 */
+  smashMinHeight: 1.35,
+} as const;
+
+/** 코트 밖으로 캐릭터가 너무 멀리 달려나가지 않게 두는 여유 공간 */
+export const MOVEMENT_BOUNDS_MARGIN = 1.6;
+
+/** 점수 난 뒤 다음 서브 준비까지의 정지 시간 */
+export const POINT_PAUSE_SECONDS = 1.3;
 
 export const RALLY_SPEEDUP = {
   /** 이 타수를 넘으면 가속 시작 */
