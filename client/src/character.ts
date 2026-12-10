@@ -3,9 +3,13 @@ import type { AppearancePreset, PlayerAnim } from "@shuttle/shared";
 
 export interface CharacterRig {
   group: THREE.Group;
-  setAnim(anim: PlayerAnim, elapsedInAnim: number): void;
+  /** speedRatio: 0~1+, 실제 이동 속도 / 최대 속도. run 보행 주기를 실제 이동 속도에 맞춰 발이 미끄러지지 않게 한다. */
+  setAnim(anim: PlayerAnim, elapsedInAnim: number, speedRatio?: number): void;
   setFacing(angleRad: number): void;
 }
+
+/** 애니메이션이 바뀐 직후 이 시간(초) 동안 이전 포즈와 새 포즈를 섞어서 '팝' 현상을 줄인다. */
+const BLEND_WINDOW = 0.08;
 
 function limbMesh(w: number, h: number, d: number, color: number): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
@@ -88,7 +92,7 @@ export function createCharacter(appearance: AppearancePreset): CharacterRig {
   racket.rotation.z = Math.PI / 2.4;
   armR.hand.add(racket);
 
-  function pose(anim: PlayerAnim, t: number): void {
+  function pose(anim: PlayerAnim, t: number, speedRatio: number): void {
     // 기본 포즈로 리셋
     armL.pivot.rotation.set(0, 0, 0);
     armR.pivot.rotation.set(0, 0, 0);
@@ -107,7 +111,8 @@ export function createCharacter(appearance: AppearancePreset): CharacterRig {
         break;
       }
       case "run": {
-        const freq = 10;
+        // 보행 주기를 실제 이동 속도에 비례시켜 제자리에서 다리만 빨리 움직이는(발이 미끄러지는) 느낌을 줄인다.
+        const freq = 10 * Math.max(0.35, Math.min(1.3, speedRatio));
         legL.rotation.x = Math.sin(t * freq) * 0.7;
         legR.rotation.x = Math.sin(t * freq + Math.PI) * 0.7;
         armL.pivot.rotation.x = Math.sin(t * freq + Math.PI) * 0.6;
@@ -186,12 +191,66 @@ export function createCharacter(appearance: AppearancePreset): CharacterRig {
     }
   }
 
-  pose("idle", 0);
+  pose("idle", 0, 1);
+
+  function snapshot() {
+    return {
+      armL: armL.pivot.rotation.clone(),
+      armR: armR.pivot.rotation.clone(),
+      legL: legL.rotation.clone(),
+      legR: legR.rotation.clone(),
+      hipPos: hip.position.clone(),
+      hipRot: hip.rotation.clone(),
+      groupY: group.position.y,
+    };
+  }
+
+  let prevAnim: PlayerAnim = "idle";
 
   return {
     group,
-    setAnim(anim, elapsedInAnim) {
-      pose(anim, elapsedInAnim);
+    setAnim(anim, elapsedInAnim, speedRatio = 1) {
+      const isNewAnim = anim !== prevAnim;
+      const blendT = isNewAnim ? elapsedInAnim : BLEND_WINDOW;
+      if (blendT < BLEND_WINDOW) {
+        const before = snapshot();
+        pose(anim, elapsedInAnim, speedRatio);
+        const a = Math.max(0, Math.min(1, blendT / BLEND_WINDOW));
+        armL.pivot.rotation.set(
+          before.armL.x + (armL.pivot.rotation.x - before.armL.x) * a,
+          before.armL.y + (armL.pivot.rotation.y - before.armL.y) * a,
+          before.armL.z + (armL.pivot.rotation.z - before.armL.z) * a
+        );
+        armR.pivot.rotation.set(
+          before.armR.x + (armR.pivot.rotation.x - before.armR.x) * a,
+          before.armR.y + (armR.pivot.rotation.y - before.armR.y) * a,
+          before.armR.z + (armR.pivot.rotation.z - before.armR.z) * a
+        );
+        legL.rotation.set(
+          before.legL.x + (legL.rotation.x - before.legL.x) * a,
+          before.legL.y + (legL.rotation.y - before.legL.y) * a,
+          before.legL.z + (legL.rotation.z - before.legL.z) * a
+        );
+        legR.rotation.set(
+          before.legR.x + (legR.rotation.x - before.legR.x) * a,
+          before.legR.y + (legR.rotation.y - before.legR.y) * a,
+          before.legR.z + (legR.rotation.z - before.legR.z) * a
+        );
+        hip.position.set(
+          before.hipPos.x + (hip.position.x - before.hipPos.x) * a,
+          before.hipPos.y + (hip.position.y - before.hipPos.y) * a,
+          before.hipPos.z + (hip.position.z - before.hipPos.z) * a
+        );
+        hip.rotation.set(
+          before.hipRot.x + (hip.rotation.x - before.hipRot.x) * a,
+          before.hipRot.y + (hip.rotation.y - before.hipRot.y) * a,
+          before.hipRot.z + (hip.rotation.z - before.hipRot.z) * a
+        );
+        group.position.y = before.groupY + (group.position.y - before.groupY) * a;
+      } else {
+        pose(anim, elapsedInAnim, speedRatio);
+      }
+      prevAnim = anim;
     },
     setFacing(angleRad) {
       group.rotation.y = angleRad;
