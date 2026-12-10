@@ -4,6 +4,7 @@ import { createCharacter, type CharacterRig } from "./character.js";
 import { ShuttlecockView } from "./shuttlecock.js";
 import { SfxEngine } from "./audio.js";
 import { Hud } from "./hud.js";
+import { CutsceneDirector } from "./cutscenes/director.js";
 
 function other(side: PlayerSide): PlayerSide {
   return side === "home" ? "away" : "home";
@@ -29,10 +30,14 @@ export class MatchRenderer {
   };
   private shakeTimer = 0;
   private baseCameraPos: THREE.Vector3;
+  private cutscene: CutsceneDirector;
+  private hitboxRing: THREE.Mesh;
+  private debugHitboxes = false;
 
   constructor(
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
+    glRenderer: THREE.WebGLRenderer,
     hudParent: HTMLElement,
     homeAppearance: AppearancePreset,
     awayAppearance: AppearancePreset,
@@ -66,9 +71,33 @@ export class MatchRenderer {
     this.landingMarker.visible = false;
     scene.add(this.landingMarker);
 
+    this.hitboxRing = new THREE.Mesh(
+      new THREE.RingGeometry(HIT.contactRadius - 0.03, HIT.contactRadius, 32),
+      new THREE.MeshBasicMaterial({ color: 0x00ffea, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+    );
+    this.hitboxRing.rotation.x = -Math.PI / 2;
+    this.hitboxRing.visible = false;
+    scene.add(this.hitboxRing);
+
     this.hud = new Hud(hudParent);
+    this.cutscene = new CutsceneDirector(scene, glRenderer, hudParent, {
+      home: this.characters.home.group,
+      away: this.characters.away.group,
+    });
 
     window.addEventListener("pointerdown", () => this.sfx.resume(), { once: true });
+  }
+
+  isCutscenePlaying(): boolean {
+    return this.cutscene.isActive();
+  }
+
+  setDebugHitboxes(enabled: boolean): void {
+    this.debugHitboxes = enabled;
+  }
+
+  renderCutsceneFrame(): void {
+    this.cutscene.renderFrame();
   }
 
   private setAnim(side: PlayerSide, anim: PlayerAnim): void {
@@ -107,6 +136,8 @@ export class MatchRenderer {
         this.hud.showBanner(winnerLabel, 2.5);
       } else if (ev.type === "matchEnd") {
         this.hud.showBanner(ev.winner === this.localSide ? "승리! 🎉" : "패배...", 5);
+      } else if (ev.type === "skillCast") {
+        this.cutscene.start(ev.skillId, ev.side, ev.seed, ev.isChain);
       }
     }
   }
@@ -146,6 +177,13 @@ export class MatchRenderer {
       this.landingMarker.visible = false;
     }
 
+    if (this.debugHitboxes && state.phase === "inRally") {
+      this.hitboxRing.visible = true;
+      this.hitboxRing.position.set(state.shuttle.pos.x, 0.03, state.shuttle.pos.z);
+    } else {
+      this.hitboxRing.visible = false;
+    }
+
     let shakeOffset = new THREE.Vector3();
     if (this.shakeTimer > 0) {
       this.shakeTimer -= dt;
@@ -156,7 +194,7 @@ export class MatchRenderer {
 
     const homeLabel = this.localSide === "home" ? "나" : "상대";
     const awayLabel = this.localSide === "away" ? "나" : "상대";
-    this.hud.update(state, dt, homeLabel, awayLabel);
+    this.hud.update(state, dt, homeLabel, awayLabel, this.localSide);
   }
 
   get hitstopDuration(): number {

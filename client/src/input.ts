@@ -1,4 +1,5 @@
 export type ShotKey = "w" | "a" | "s" | "d";
+export type SkillKey = "q" | "e";
 
 /** 키보드 입력을 샷 예약용 좌우/깊이 축과 샷 키 입력으로 변환한다. */
 export class InputController {
@@ -8,6 +9,7 @@ export class InputController {
   private right = false;
   private jumpHeld = false;
   private pressQueue: ShotKey[] = [];
+  private skillPressQueue: SkillKey[] = [];
 
   constructor() {
     window.addEventListener("keydown", this.onKeyDown);
@@ -41,6 +43,10 @@ export class InputController {
       case "s":
       case "d":
         if (!e.repeat) this.pressQueue.push(e.key.toLowerCase() as ShotKey);
+        break;
+      case "q":
+      case "e":
+        if (!e.repeat) this.skillPressQueue.push(e.key.toLowerCase() as SkillKey);
         break;
     }
   };
@@ -79,6 +85,13 @@ export class InputController {
   consumePresses(): ShotKey[] {
     const q = this.pressQueue;
     this.pressQueue = [];
+    return q;
+  }
+
+  /** 이번 프레임에 눌린 Q/E 스킬 키들을 꺼낸다(소비형). */
+  consumeSkillPresses(): SkillKey[] {
+    const q = this.skillPressQueue;
+    this.skillPressQueue = [];
     return q;
   }
 }

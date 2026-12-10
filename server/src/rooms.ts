@@ -5,17 +5,21 @@ import {
   NETWORK,
   createMatch,
   setReservation,
+  setSkillPick,
+  setSkillPress,
   step,
   type CreateRoomPayload,
   type JoinRoomPayload,
   type MatchOptions,
   type MatchState,
+  type PickSkillsPayload,
   type PlayerSide,
   type ReservePayload,
   type RoomCreatedPayload,
   type RoomErrorPayload,
   type RoomJoinedPayload,
   type SimEvent,
+  type SkillPressPayload,
   type SnapshotPayload,
 } from "@shuttle/shared";
 
@@ -196,6 +200,20 @@ export function registerRoomHandlers(io: SocketIOServer): void {
       const room = rooms.get(joinedCode);
       if (!room?.state) return;
       room.state = setReservation(room.state, mySide, payload.reservation);
+    });
+
+    socket.on(ClientEvents.PickSkills, (payload: PickSkillsPayload) => {
+      if (!joinedCode || !mySide) return;
+      const room = rooms.get(joinedCode);
+      if (!room?.state) return;
+      room.state = setSkillPick(room.state, mySide, payload.skillIds);
+    });
+
+    socket.on(ClientEvents.SkillPress, (payload: SkillPressPayload) => {
+      if (!joinedCode || !mySide) return;
+      const room = rooms.get(joinedCode);
+      if (!room?.state) return;
+      room.state = setSkillPress(room.state, mySide, payload.skillId);
     });
 
     socket.on(ClientEvents.Rematch, () => {

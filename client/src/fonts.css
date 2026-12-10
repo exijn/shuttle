@@ -1,0 +1,15 @@
+@font-face {
+  font-family: "Ma Shan Zheng";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/MaShanZheng-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Black Han Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/BlackHanSans-Regular.ttf") format("truetype");
+}

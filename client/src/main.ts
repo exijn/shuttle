@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import "./fonts.css";
 import { buildCourt, buildLighting } from "./court.js";
 import { blockIfMobile } from "./device.js";
 import { Game } from "./game.js";
@@ -54,7 +55,11 @@ function main(): void {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       active?.update(dt);
-      renderer.render(scene, camera);
+      if (active?.isCutscenePlaying()) {
+        active.renderCutscene();
+      } else {
+        renderer.render(scene, camera);
+      }
       requestAnimationFrame(tick);
     }
     tick();
@@ -63,9 +68,9 @@ function main(): void {
   function onLobbyReady(result: LobbyResult): void {
     lobby.hide();
     if (result.mode === "cpu") {
-      active = new Game(scene, camera, app);
+      active = new Game(scene, camera, renderer, app);
     } else {
-      active = new NetGame(scene, camera, app, result.socket, result.joined);
+      active = new NetGame(scene, camera, renderer, app, result.socket, result.joined);
     }
   }
 

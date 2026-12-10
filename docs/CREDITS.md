@@ -4,8 +4,9 @@
 
 ## 폰트
 
-- (추가 예정) Ma Shan Zheng — OFL — https://fonts.google.com/specimen/Ma+Shan+Zheng
-- (추가 예정) Black Han Sans — OFL — https://fonts.google.com/specimen/Black+Han+Sans
+- Ma Shan Zheng — OFL — https://fonts.google.com/specimen/Ma+Shan+Zheng (컷씬 한자 붓글씨 타이틀)
+- Black Han Sans — OFL — https://fonts.google.com/specimen/Black+Han+Sans (컷씬 한글 스킬명)
+- 두 폰트 모두 `client/public/fonts/`에 자체 호스팅
 
 ## 3D 모델 / 텍스처
 

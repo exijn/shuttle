@@ -5,16 +5,20 @@ import {
   NETWORK,
   ServerEvents,
   type MatchState,
+  type PickSkillsPayload,
   type PlayerSide,
   type ReservePayload,
   type RoomJoinedPayload,
   type ShotReservation,
+  type SkillId,
+  type SkillPressPayload,
   type SnapshotPayload,
   type Vec3,
 } from "@shuttle/shared";
 import { MatchRenderer } from "./renderer.js";
 import { InputController, type ShotKey } from "./input.js";
 import { findAppearance } from "./appearances.js";
+import { SkillPickUi } from "./skillPickUi.js";
 
 function other(side: PlayerSide): PlayerSide {
   return side === "home" ? "away" : "home";
@@ -42,10 +46,13 @@ export class NetGame {
   private lastSent: ShotReservation | null | undefined = undefined;
   private mySide: PlayerSide;
   private rematchUi: HTMLButtonElement | null = null;
+  private skillPickUi: SkillPickUi;
+  private wasPicking = false;
 
   constructor(
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
+    glRenderer: THREE.WebGLRenderer,
     private hudParent: HTMLElement,
     private socket: Socket,
     joined: RoomJoinedPayload
@@ -53,7 +60,11 @@ export class NetGame {
     this.mySide = joined.side;
     const homeAppearance = findAppearance(joined.side === "home" ? joined.appearanceId : joined.opponentAppearanceId);
     const awayAppearance = findAppearance(joined.side === "away" ? joined.appearanceId : joined.opponentAppearanceId);
-    this.renderer = new MatchRenderer(scene, camera, hudParent, homeAppearance, awayAppearance, joined.side);
+    this.renderer = new MatchRenderer(scene, camera, glRenderer, hudParent, homeAppearance, awayAppearance, joined.side);
+    this.skillPickUi = new SkillPickUi(hudParent, (picks) => {
+      const payload: PickSkillsPayload = { skillIds: picks };
+      this.socket.emit(ClientEvents.PickSkills, payload);
+    });
 
     socket.on(ServerEvents.Snapshot, (payload: SnapshotPayload) => {
       this.latestState = payload.state;
@@ -105,9 +116,41 @@ export class NetGame {
     return null;
   }
 
+  private sendSkillPress(skillId: SkillId | null): void {
+    const payload: SkillPressPayload = { skillId };
+    this.socket.emit(ClientEvents.SkillPress, payload);
+  }
+
+  private handlePickPhase(): void {
+    const state = this.latestState;
+    if (!state) return;
+    const picking = state.phase === "skillPick";
+    if (picking && !this.wasPicking) this.skillPickUi.reset();
+    if (!picking) {
+      this.skillPickUi.hide();
+      this.wasPicking = picking;
+      return;
+    }
+    this.skillPickUi.update(state.pickTimer);
+    this.wasPicking = picking;
+  }
+
   private handleInput(): void {
     const state = this.latestState;
     if (!state) return;
+
+    if (state.phase === "skillCutscene") {
+      const cut = state.activeCutscene;
+      const skillKeys = this.input.consumeSkillPresses();
+      if (cut && cut.stage === "attack" && cut.attackerSide !== this.mySide) {
+        for (const k of skillKeys) {
+          const picked = state.skills[this.mySide].picked;
+          const skillId = k === "q" ? picked?.[0] : picked?.[1];
+          if (skillId) this.sendSkillPress(skillId);
+        }
+      }
+    }
+
     const isMyTurnToServe = state.phase === "preServe" && state.scoring.server === this.mySide;
     const isMyTurnToReceive = state.phase === "inRally" && other(state.shuttle.lastHitter) === this.mySide;
     if (!isMyTurnToServe && !isMyTurnToReceive) return;
@@ -115,6 +158,7 @@ export class NetGame {
     const axes = this.input.getAxes();
     const jump = this.input.isJumpHeld();
     const presses = this.input.consumePresses();
+    const skillKeys = this.input.consumeSkillPresses();
     let next: ShotReservation | null = state.players[this.mySide].reservation;
 
     for (const key of presses) {
@@ -130,6 +174,12 @@ export class NetGame {
       this.lastSent = next;
       const payload: ReservePayload = { reservation: next };
       this.socket.emit(ClientEvents.Reserve, payload);
+    }
+
+    for (const k of skillKeys) {
+      const picked = state.skills[this.mySide].picked;
+      const skillId = k === "q" ? picked?.[0] : picked?.[1];
+      if (skillId) this.sendSkillPress(skillId);
     }
   }
 
@@ -159,7 +209,16 @@ export class NetGame {
     return last.state;
   }
 
+  isCutscenePlaying(): boolean {
+    return this.renderer.isCutscenePlaying();
+  }
+
+  renderCutscene(): void {
+    this.renderer.renderCutsceneFrame();
+  }
+
   update(dt: number): void {
+    this.handlePickPhase();
     this.handleInput();
     const renderState = this.getRenderState();
     if (renderState) this.renderer.sync(renderState, dt);
@@ -169,5 +228,6 @@ export class NetGame {
     this.input.dispose();
     this.socket.disconnect();
     this.rematchUi?.remove();
+    this.skillPickUi.remove();
   }
 }

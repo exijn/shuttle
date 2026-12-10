@@ -45,7 +45,11 @@ export interface ReservePayload {
 }
 
 export interface SkillPressPayload {
-  skillId: SkillId;
+  skillId: SkillId | null;
+}
+
+export interface PickSkillsPayload {
+  skillIds: [SkillId, SkillId];
 }
 
 export interface SkillCastPayload {

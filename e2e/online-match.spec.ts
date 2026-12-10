@@ -39,6 +39,10 @@ test("two browser contexts create/join a room and see the same synced score", as
   await expect(page1.getByTestId("score-display")).toHaveText(/0\s*:\s*0/);
   await expect(page2.getByTestId("score-display")).toHaveText(/0\s*:\s*0/);
 
+  // 경기 시작 전 10초 블라인드 픽 단계가 끝날 때까지 기다린다 (아무도 고르지 않으면 기본값으로 넘어간다).
+  // 시스템 부하로 서버 타이머가 밀릴 수 있어 넉넉하게 기다린다.
+  await expect(page1.getByTestId("skill-pick")).toBeHidden({ timeout: 40_000 });
+
   // 누가 서버/리시버이든 매 차례 좌우를 번갈아 조준해 친다. 상대는 가운데서 그대로 받으려 하므로
   // 랠리가 길어지는 대신, 좌우로 흔들리다 결국 점수가 난다.
   let lastScore = "0 : 0";
