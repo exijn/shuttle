@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>셔틀 (Shuttle)</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b1a12; overflow: hidden; font-family: "Noto Sans KR", system-ui, sans-serif; }
+      #app { position: relative; width: 100%; height: 100%; }
+      canvas { display: block; }
+      #version-badge {
+        position: absolute; right: 8px; bottom: 6px; color: #9fe3b5; font-size: 11px;
+        opacity: 0.6; pointer-events: none; z-index: 10;
+      }
+      #mobile-block {
+        position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+        color: #fff; background: #0b1a12; text-align: center; font-size: 20px; padding: 24px; z-index: 20;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="version-badge">v...</div>
+      <div id="mobile-block">키보드가 필요해요 🎮<br />PC로 접속해 주세요</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
