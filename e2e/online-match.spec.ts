@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { trackConsoleErrors } from "./helpers.js";
 
 function extractScore(text: string | null): string {
   const m = text?.match(/(\d+)\s*:\s*(\d+)/);
@@ -22,6 +23,8 @@ test("two browser contexts create/join a room and see the same synced score", as
   const ctx2 = await browser.newContext();
   const page1 = await ctx1.newPage();
   const page2 = await ctx2.newPage();
+  const errors1 = trackConsoleErrors(page1);
+  const errors2 = trackConsoleErrors(page2);
 
   await page1.goto("/");
   await page1.getByTestId("create-room-btn").click();
@@ -60,6 +63,10 @@ test("two browser contexts create/join a room and see the same synced score", as
 
   expect(score1).toBe(score2);
   expect(score1).not.toBe("0 : 0");
+
+  // 회귀 가드: 매치 전체 과정에서 콘솔 에러가 하나도 없어야 한다.
+  expect(errors1, `page1 console errors: ${JSON.stringify(errors1)}`).toEqual([]);
+  expect(errors2, `page2 console errors: ${JSON.stringify(errors2)}`).toEqual([]);
 
   await ctx1.close();
   await ctx2.close();
