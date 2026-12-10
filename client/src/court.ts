@@ -2,54 +2,134 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { COURT } from "@shuttle/shared";
 
-/** 단식 코트 + 네트 placeholder. 파스텔 로우폴리 톤. */
+const GROUND_WIDTH = COURT.singlesSideline * 2 + 2;
+const GROUND_LENGTH = COURT.halfLength * 2 + 2;
+
+/**
+ * 바닥 색상 + 흰 라인을 하나의 캔버스 텍스처로 구워낸다. 1px GL 라인 대신 실제 "텍스처가 있는
+ * 코트 바닥" 느낌을 내고, 라인도 또렷한 폭을 가진 데칼처럼 보이게 한다.
+ */
+function buildCourtFloorTexture(): THREE.CanvasTexture {
+  const pxPerMeter = 140;
+  const w = Math.round(GROUND_WIDTH * pxPerMeter);
+  const h = Math.round(GROUND_LENGTH * pxPerMeter);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+
+  const toPx = (xMeters: number, zMeters: number): [number, number] => [w / 2 + xMeters * pxPerMeter, h / 2 + zMeters * pxPerMeter];
+
+  // 아웃코트(바깥 테두리) 바탕
+  ctx.fillStyle = "#3e8f66";
+  ctx.fillRect(0, 0, w, h);
+
+  // 인코트(실제 단식 코트 영역) — 살짝 밝은 톤 + 미세한 질감으로 단색 느낌을 줄인다.
+  const [inX0, inZ0] = toPx(-COURT.singlesSideline, -COURT.halfLength);
+  const [inX1, inZ1] = toPx(COURT.singlesSideline, COURT.halfLength);
+  ctx.fillStyle = "#4caf7d";
+  ctx.fillRect(inX0, inZ0, inX1 - inX0, inZ1 - inZ0);
+
+  // 미세 노이즈로 완전 단색 평면이 되는 걸 피한다 (저비용 절차적 그레인).
+  const grain = ctx.createImageData(w, h);
+  for (let i = 0; i < grain.data.length; i += 4) {
+    const n = (Math.random() - 0.5) * 10;
+    grain.data[i] = grain.data[i + 1] = grain.data[i + 2] = 128 + n;
+    grain.data[i + 3] = 10;
+  }
+  const grainCanvas = document.createElement("canvas");
+  grainCanvas.width = w;
+  grainCanvas.height = h;
+  grainCanvas.getContext("2d")!.putImageData(grain, 0, 0);
+  ctx.globalCompositeOperation = "overlay";
+  ctx.drawImage(grainCanvas, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+
+  // 라인
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = Math.max(2, pxPerMeter * 0.04);
+  ctx.lineCap = "square";
+  const line = (ax: number, az: number, bx: number, bz: number) => {
+    const [x0, z0] = toPx(ax, az);
+    const [x1, z1] = toPx(bx, bz);
+    ctx.beginPath();
+    ctx.moveTo(x0, z0);
+    ctx.lineTo(x1, z1);
+    ctx.stroke();
+  };
+  line(-COURT.singlesSideline, -COURT.halfLength, -COURT.singlesSideline, COURT.halfLength);
+  line(COURT.singlesSideline, -COURT.halfLength, COURT.singlesSideline, COURT.halfLength);
+  line(-COURT.singlesSideline, -COURT.halfLength, COURT.singlesSideline, -COURT.halfLength);
+  line(-COURT.singlesSideline, COURT.halfLength, COURT.singlesSideline, COURT.halfLength);
+  line(-COURT.singlesSideline, -COURT.shortServiceLine, COURT.singlesSideline, -COURT.shortServiceLine);
+  line(-COURT.singlesSideline, COURT.shortServiceLine, COURT.singlesSideline, COURT.shortServiceLine);
+  line(0, -COURT.halfLength, 0, -COURT.shortServiceLine);
+  line(0, COURT.shortServiceLine, 0, COURT.halfLength);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** 네트를 반투명 평면 대신 실제 그물 느낌의 격자 알파 텍스처로 만든다. */
+function buildNetTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, size, size);
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.lineWidth = 1.4;
+  const cell = 16;
+  for (let x = 0; x <= size; x += cell) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, size);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= size; y += cell) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size, y);
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+/** 단식 코트 + 네트. 바닥/라인/네트 전부 텍스처 기반으로 만든다. */
 export function buildCourt(): THREE.Group {
   const group = new THREE.Group();
 
-  const groundWidth = COURT.singlesSideline * 2 + 2;
-  const groundLength = COURT.halfLength * 2 + 2;
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(groundWidth, groundLength),
-    new THREE.MeshStandardMaterial({ color: 0x4caf7d, roughness: 0.9 })
+    new THREE.PlaneGeometry(GROUND_WIDTH, GROUND_LENGTH),
+    new THREE.MeshStandardMaterial({ map: buildCourtFloorTexture(), roughness: 0.92 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   group.add(ground);
 
-  const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff });
-  const lines: [THREE.Vector3, THREE.Vector3][] = [
-    // 사이드라인
-    [new THREE.Vector3(-COURT.singlesSideline, 0.01, -COURT.halfLength), new THREE.Vector3(-COURT.singlesSideline, 0.01, COURT.halfLength)],
-    [new THREE.Vector3(COURT.singlesSideline, 0.01, -COURT.halfLength), new THREE.Vector3(COURT.singlesSideline, 0.01, COURT.halfLength)],
-    // 베이스라인
-    [new THREE.Vector3(-COURT.singlesSideline, 0.01, -COURT.halfLength), new THREE.Vector3(COURT.singlesSideline, 0.01, -COURT.halfLength)],
-    [new THREE.Vector3(-COURT.singlesSideline, 0.01, COURT.halfLength), new THREE.Vector3(COURT.singlesSideline, 0.01, COURT.halfLength)],
-    // 쇼트 서비스 라인
-    [new THREE.Vector3(-COURT.singlesSideline, 0.01, -COURT.shortServiceLine), new THREE.Vector3(COURT.singlesSideline, 0.01, -COURT.shortServiceLine)],
-    [new THREE.Vector3(-COURT.singlesSideline, 0.01, COURT.shortServiceLine), new THREE.Vector3(COURT.singlesSideline, 0.01, COURT.shortServiceLine)],
-    // 중앙 서비스 분할선
-    [new THREE.Vector3(0, 0.01, -COURT.halfLength), new THREE.Vector3(0, 0.01, -COURT.shortServiceLine)],
-    [new THREE.Vector3(0, 0.01, COURT.shortServiceLine), new THREE.Vector3(0, 0.01, COURT.halfLength)],
-  ];
-  for (const [a, b] of lines) {
-    const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
-    group.add(new THREE.Line(geo, lineMat));
-  }
-
   // 네트
   const netGroup = new THREE.Group();
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.6, metalness: 0.2 });
   const postGeo = new THREE.CylinderGeometry(0.04, 0.04, COURT.netHeight + 0.1, 8);
   const postLeft = new THREE.Mesh(postGeo, postMat);
   postLeft.position.set(-COURT.singlesSideline - 0.2, (COURT.netHeight + 0.1) / 2, 0);
+  postLeft.castShadow = true;
   const postRight = postLeft.clone();
   postRight.position.x = COURT.singlesSideline + 0.2;
   netGroup.add(postLeft, postRight);
 
   const netWidth = COURT.singlesSideline * 2 + 0.4;
+  const netTexture = buildNetTexture();
+  netTexture.repeat.set(netWidth / 0.35, COURT.netHeight / 0.35);
   const netMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(netWidth, COURT.netHeight),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ map: netTexture, transparent: true, side: THREE.DoubleSide })
   );
   netMesh.position.set(0, COURT.netHeight / 2, 0);
   netGroup.add(netMesh);
