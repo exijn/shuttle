@@ -10,3 +10,6 @@ playwright-report/
 test-results/
 .idea/
 qa/shots/
+qa/review/
+qa/*.png
+qa/*.mp4

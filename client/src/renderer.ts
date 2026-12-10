@@ -85,8 +85,8 @@ export class MatchRenderer {
     this.baseCameraPos = camera.position.clone();
 
     this.characters = {
-      home: createCharacter(homeAppearance),
-      away: createCharacter(awayAppearance),
+      home: createCharacter(homeAppearance.id),
+      away: createCharacter(awayAppearance.id),
     };
     this.characters.home.setFacing(0);
     this.characters.away.setFacing(Math.PI);
