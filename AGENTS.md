@@ -57,6 +57,7 @@ docs/     GAME_DESIGN.md, CREDITS.md
 
 CI/CD와 GitHub Secrets는 쓰지 않는다. 에이전트(Claude Code CLI, Codex)가 사용자 PC에서 SSH로 직접 배포한다.
 배포는 사용자가 요청했을 때만 한다. push와 배포는 별개다.
+서버 정보, SSH 접속 방법, 작업 규칙은 [`docs/SERVER.md`](docs/SERVER.md)를 따른다.
 
 - 서버: EggHosting VPS, Ubuntu, Docker Compose, Nginx, Certbot
 - SSH: `ssh inryeok-old` (ubuntu@210.207.108.202)
