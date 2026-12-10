@@ -58,7 +58,7 @@ export const taiChiMasterCutscene: CutsceneBuilder = {
       );
       tl.to((ghost.material as THREE.MeshBasicMaterial), { opacity: 0, duration: 0.9 }, 0.3 + i * 0.05);
     }
-    tl.call(() => burstParticles(ctx, defenderPos, 0xaad4ff, 60, 1.6, 0.9), [], 0.15);
+    tl.call(() => burstParticles(ctx, defenderPos, 0xaad4ff, 60, 1.6, 0.9, "magic"), [], 0.15);
 
     // 2) 태극 원 등장
     const disc = track(ctx, new THREE.Mesh(new THREE.CircleGeometry(0.85, 48), new THREE.MeshBasicMaterial({ map: buildTaijiTexture(), transparent: true, opacity: 0 })));

@@ -14,12 +14,17 @@ page.on("requestfailed", (req) => {
 await page.goto("http://localhost:5173/?debug");
 await page.getByTestId("cpu-practice-btn").click();
 await page.waitForTimeout(11000);
-
-await page.keyboard.press("w");
-await page.waitForTimeout(120);
-await page.screenshot({ path: "qa/visual-check-serve-spark.png" });
-await page.waitForTimeout(2000);
-await page.screenshot({ path: "qa/visual-check-rally.png" });
+await page.evaluate(() => {
+  window.__qa.setLoadout("home", ["dragonDescent", "greatWall"]);
+  window.__qa.setLoadout("away", ["timeStop", "greatWall"]);
+  window.__qa.forceSkill("home", "dragonDescent");
+});
+let prevMs = 0;
+for (const ms of [1000, 1800, 2400, 2900]) {
+  await page.waitForTimeout(ms - prevMs);
+  prevMs = ms;
+  await page.screenshot({ path: `qa/visual-check-dragon-${ms}.png` });
+}
 
 console.log("CONSOLE ISSUES:", JSON.stringify(consoleIssues, null, 2));
 await browser.close();

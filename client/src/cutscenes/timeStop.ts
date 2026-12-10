@@ -46,7 +46,7 @@ export const timeStopCutscene: CutsceneBuilder = {
     tl.call(
       () => {
         clock.visible = false;
-        burstParticles(ctx, clock.position, 0xbfe3ff, 90, 2.0, 1.0);
+        burstParticles(ctx, clock.position, 0xbfe3ff, 90, 2.0, 1.0, "star");
         shockwaveRing(ctx, opponentPos, 0x7fd0ff, 2.6, 0.7);
       },
       [],

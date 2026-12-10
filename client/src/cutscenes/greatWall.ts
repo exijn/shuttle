@@ -33,7 +33,7 @@ export const greatWallCutscene: CutsceneBuilder = {
     }
     wall.add(crenelGroup);
 
-    tl.call(() => burstParticles(ctx, new THREE.Vector3(0, 0.2, 0), 0xcfc6b8, 70, 2.4, 1.2), [], 0.1);
+    tl.call(() => burstParticles(ctx, new THREE.Vector3(0, 0.2, 0), 0xcfc6b8, 70, 2.4, 1.2, "smoke"), [], 0.1);
     tl.to(wall.position, { y: 0, duration: 1.1, ease: "back.out(1.4)" }, 0.1);
     tl.call(() => cameraShake(ctx.camera, 0.25, 0.4), [], 1.0);
 
