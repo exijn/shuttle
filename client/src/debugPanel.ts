@@ -4,6 +4,7 @@ export interface DebugPanelHandlers {
   onForceSkill(side: PlayerSide, skillId: SkillId): void;
   onToggleSlowMo(enabled: boolean): void;
   onToggleHitboxes(enabled: boolean): void;
+  onSetQuality(level: "low" | "medium" | "high"): void;
 }
 
 export function isDebugMode(): boolean {
@@ -55,7 +56,23 @@ export class DebugPanel {
     hitboxBox.addEventListener("change", () => handlers.onToggleHitboxes(hitboxBox.checked));
     hitboxLabel.append(hitboxBox, "판정 범위 표시");
 
-    this.root.append(slowMoLabel, hitboxLabel);
+    const qualityRow = document.createElement("div");
+    qualityRow.style.cssText = "display:flex;align-items:center;gap:4px;";
+    const qualityLabelText = document.createElement("span");
+    qualityLabelText.textContent = "그래픽:";
+    const qualitySelect = document.createElement("select");
+    qualitySelect.dataset.testid = "quality-select";
+    for (const level of ["low", "medium", "high"] as const) {
+      const opt = document.createElement("option");
+      opt.value = level;
+      opt.textContent = level;
+      if (level === "high") opt.selected = true;
+      qualitySelect.appendChild(opt);
+    }
+    qualitySelect.addEventListener("change", () => handlers.onSetQuality(qualitySelect.value as "low" | "medium" | "high"));
+    qualityRow.append(qualityLabelText, qualitySelect);
+
+    this.root.append(slowMoLabel, hitboxLabel, qualityRow);
     parent.appendChild(this.root);
   }
 

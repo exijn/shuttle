@@ -3,7 +3,12 @@ import gsap from "gsap";
 import { BloomEffect, ChromaticAberrationEffect, EffectComposer, EffectPass, RenderPass, VignetteEffect } from "postprocessing";
 import { SKILL_DEFINITIONS, type PlayerSide, type SkillId } from "@shuttle/shared";
 import { CUTSCENE_BUILDERS } from "./registry.js";
+import { setFxQuality } from "./fx.js";
 import type { CutsceneContext } from "./types.js";
+
+export type QualityLevel = "low" | "medium" | "high";
+const QUALITY_PARTICLE_MULTIPLIER: Record<QualityLevel, number> = { low: 0.35, medium: 0.7, high: 1.0 };
+const QUALITY_BLOOM_INTENSITY: Record<QualityLevel, number> = { low: 0.7, medium: 1.0, high: 1.3 };
 
 /** 스킬 컷씬 연출 전담: 중계 카메라, 후처리, 레터박스/타이틀 DOM 오버레이, 타임라인 재생. */
 export class CutsceneDirector {
@@ -17,6 +22,8 @@ export class CutsceneDirector {
   private chainEl: HTMLDivElement;
   private active = false;
   private tempObjects: THREE.Object3D[] = [];
+  private bloom: BloomEffect;
+  private quality: QualityLevel = "high";
 
   constructor(
     private scene: THREE.Scene,
@@ -27,10 +34,11 @@ export class CutsceneDirector {
     this.camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
     this.composer = new EffectComposer(renderer);
     this.composer.addPass(new RenderPass(scene, this.camera));
+    this.bloom = new BloomEffect({ intensity: 1.3, luminanceThreshold: 0.25, luminanceSmoothing: 0.3 });
     this.composer.addPass(
       new EffectPass(
         this.camera,
-        new BloomEffect({ intensity: 1.3, luminanceThreshold: 0.25, luminanceSmoothing: 0.3 }),
+        this.bloom,
         new ChromaticAberrationEffect({ offset: new THREE.Vector2(0.0012, 0.0012), radialModulation: false, modulationOffset: 0 }),
         new VignetteEffect({ darkness: 0.55, offset: 0.25 })
       )
@@ -67,6 +75,16 @@ export class CutsceneDirector {
 
   isActive(): boolean {
     return this.active;
+  }
+
+  setQuality(level: QualityLevel): void {
+    this.quality = level;
+    setFxQuality(QUALITY_PARTICLE_MULTIPLIER[level]);
+    this.bloom.intensity = QUALITY_BLOOM_INTENSITY[level];
+  }
+
+  getQuality(): QualityLevel {
+    return this.quality;
   }
 
   renderFrame(): void {

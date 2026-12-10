@@ -48,6 +48,7 @@ export class NetGame {
   private rematchUi: HTMLButtonElement | null = null;
   private skillPickUi: SkillPickUi;
   private wasPicking = false;
+  private eventLog: string[] = [];
 
   constructor(
     scene: THREE.Scene,
@@ -71,6 +72,10 @@ export class NetGame {
       this.buffer.push({ recvTime: performance.now(), state: payload.state });
       while (this.buffer.length > 12) this.buffer.shift();
       this.renderer.applyEvents(payload.events);
+      for (const e of payload.events) {
+        this.eventLog.push(e.type);
+        if (this.eventLog.length > 200) this.eventLog.shift();
+      }
       if (payload.events.some((e) => e.type === "matchEnd")) this.showRematchButton();
     });
 
@@ -215,6 +220,20 @@ export class NetGame {
 
   renderCutscene(): void {
     this.renderer.renderCutsceneFrame();
+  }
+
+  setQuality(level: "low" | "medium" | "high"): void {
+    this.renderer.setQuality(level);
+  }
+
+  /** QA 하니스 전용: 현재 단계/최근 이벤트/점수를 읽는다. */
+  getDebugSnapshot(): { phase: string; events: string[]; score: { home: number; away: number } } {
+    const state = this.latestState;
+    return {
+      phase: state?.phase ?? "unknown",
+      events: this.eventLog.slice(-50),
+      score: { home: state?.scoring.current.home ?? 0, away: state?.scoring.current.away ?? 0 },
+    };
   }
 
   update(dt: number): void {

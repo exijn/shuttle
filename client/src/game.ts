@@ -50,9 +50,15 @@ export class Game {
   private cpuPicked = false;
   private debugPanel: DebugPanel | null = null;
   private slowMo = false;
+  private eventLog: string[] = [];
 
-  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, glRenderer: THREE.WebGLRenderer, hudParent: HTMLElement) {
-    const options: MatchOptions = { targetPoints: 7, deuce: false };
+  constructor(
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    glRenderer: THREE.WebGLRenderer,
+    hudParent: HTMLElement,
+    options: MatchOptions = { targetPoints: 7, deuce: false }
+  ) {
     this.state = createMatch(options, "home");
     this.renderer = new MatchRenderer(scene, camera, glRenderer, hudParent, APPEARANCES[0]!, APPEARANCES[2]!, HUMAN);
     this.skillPickUi = new SkillPickUi(hudParent, (picks) => {
@@ -61,16 +67,15 @@ export class Game {
 
     if (isDebugMode()) {
       this.debugPanel = new DebugPanel(hudParent, {
-        onForceSkill: (side, skillId) => {
-          const { state, events } = debugForceSkillCast(this.state, side, skillId);
-          this.state = state;
-          this.renderer.applyEvents(events);
-        },
+        onForceSkill: (side, skillId) => this.forceSkill(side, skillId),
         onToggleSlowMo: (enabled) => {
           this.slowMo = enabled;
         },
         onToggleHitboxes: (enabled) => {
           this.renderer.setDebugHitboxes(enabled);
+        },
+        onSetQuality: (level) => {
+          this.renderer.setQuality(level);
         },
       });
     }
@@ -181,6 +186,36 @@ export class Game {
     this.renderer.renderCutsceneFrame();
   }
 
+  /** QA 하니스 전용: 현재 단계/최근 이벤트/점수를 읽는다. */
+  getDebugSnapshot(): { phase: string; events: string[]; score: { home: number; away: number } } {
+    return {
+      phase: this.state.phase,
+      events: this.eventLog.slice(-50),
+      score: { home: this.state.scoring.current.home, away: this.state.scoring.current.away },
+    };
+  }
+
+  /** 디버그 패널/QA 하니스 전용: side가 skillId를 즉시 발동한다. */
+  forceSkill(side: PlayerSide, skillId: SkillId): void {
+    const { state, events } = debugForceSkillCast(this.state, side, skillId);
+    this.state = state;
+    this.renderer.applyEvents(events);
+  }
+
+  /** QA 하니스 전용: 체인/미러 클래시 시나리오를 결정론적으로 재현하기 위해 픽을 강제한다. */
+  debugSetLoadout(side: PlayerSide, picks: [SkillId, SkillId]): void {
+    this.state = setSkillPick(this.state, side, picks);
+  }
+
+  /** QA 하니스 전용: 상대 공격 컷씬 중 수비/미러 스킬을 예약한 것처럼 만든다. */
+  debugSetSkillPress(side: PlayerSide, skillId: SkillId | null): void {
+    this.state = setSkillPress(this.state, side, skillId);
+  }
+
+  setQuality(level: "low" | "medium" | "high"): void {
+    this.renderer.setQuality(level);
+  }
+
   update(dt: number): void {
     this.handlePickPhase();
     const scaledDt = this.slowMo ? dt * 0.3 : dt;
@@ -201,6 +236,10 @@ export class Game {
     }
     this.renderer.applyEvents(events);
     this.renderer.sync(this.state, scaledDt);
+    for (const e of events) {
+      this.eventLog.push(e.type);
+      if (this.eventLog.length > 200) this.eventLog.shift();
+    }
   }
 
   dispose(): void {

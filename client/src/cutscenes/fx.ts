@@ -2,8 +2,16 @@ import * as THREE from "three";
 import gsap from "gsap";
 import { track, type CutsceneContext } from "./types.js";
 
+let qualityMultiplier = 1;
+
+/** 그래픽 품질 설정에 따라 파티클 개수를 줄인다 (low=0.4, medium=0.7, high=1.0). */
+export function setFxQuality(multiplier: number): void {
+  qualityMultiplier = multiplier;
+}
+
 /** 황금 파티클 버스트 (Points). count개를 중심에서 바깥으로 퍼뜨리고 서서히 사라지게 한다. */
-export function burstParticles(ctx: CutsceneContext, at: THREE.Vector3, color: number, count = 80, spread = 2.2, duration = 1.0): void {
+export function burstParticles(ctx: CutsceneContext, at: THREE.Vector3, color: number, countBase = 80, spread = 2.2, duration = 1.0): void {
+  const count = Math.max(8, Math.round(countBase * qualityMultiplier));
   const positions = new Float32Array(count * 3);
   const velocities: THREE.Vector3[] = [];
   for (let i = 0; i < count; i++) {
