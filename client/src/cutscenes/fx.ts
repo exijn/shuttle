@@ -9,8 +9,38 @@ export function setFxQuality(multiplier: number): void {
   qualityMultiplier = multiplier;
 }
 
-/** 황금 파티클 버스트 (Points). count개를 중심에서 바깥으로 퍼뜨리고 서서히 사라지게 한다. */
-export function burstParticles(ctx: CutsceneContext, at: THREE.Vector3, color: number, countBase = 80, spread = 2.2, duration = 1.0): void {
+/** Kenney Particle Pack(CC0) 스프라이트 — 사각 포인트 대신 실제 텍스처로 파티클을 그린다. */
+export type ParticleSprite = "light" | "spark" | "star" | "smoke" | "magic" | "flare";
+const SPRITE_FILES: Record<ParticleSprite, string> = {
+  light: "/assets/vfx/light_01.png",
+  spark: "/assets/vfx/spark_02.png",
+  star: "/assets/vfx/star_02.png",
+  smoke: "/assets/vfx/smoke_04.png",
+  magic: "/assets/vfx/magic_01.png",
+  flare: "/assets/vfx/flare_01.png",
+};
+const textureLoader = new THREE.TextureLoader();
+const textureCache = new Map<ParticleSprite, THREE.Texture>();
+function getSpriteTexture(sprite: ParticleSprite): THREE.Texture {
+  let tex = textureCache.get(sprite);
+  if (!tex) {
+    tex = textureLoader.load(SPRITE_FILES[sprite]);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    textureCache.set(sprite, tex);
+  }
+  return tex;
+}
+
+/** 황금 파티클 버스트 (Points, 텍스처 스프라이트). count개를 중심에서 바깥으로 퍼뜨리고 서서히 사라지게 한다. */
+export function burstParticles(
+  ctx: CutsceneContext,
+  at: THREE.Vector3,
+  color: number,
+  countBase = 80,
+  spread = 2.2,
+  duration = 1.0,
+  sprite: ParticleSprite = "light"
+): void {
   const count = Math.max(8, Math.round(countBase * qualityMultiplier));
   const positions = new Float32Array(count * 3);
   const velocities: THREE.Vector3[] = [];
@@ -25,7 +55,15 @@ export function burstParticles(ctx: CutsceneContext, at: THREE.Vector3, color: n
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  const mat = new THREE.PointsMaterial({ color, size: 0.09, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
+  const mat = new THREE.PointsMaterial({
+    color,
+    map: getSpriteTexture(sprite),
+    size: 0.16,
+    transparent: true,
+    opacity: 1,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
   track(ctx, new THREE.Points(geo, mat));
 
   const posAttr = geo.getAttribute("position") as THREE.BufferAttribute;
@@ -71,6 +109,60 @@ export function lightPillar(ctx: CutsceneContext, at: THREE.Vector3, color: numb
   mesh.position.copy(at);
   mesh.position.y = height / 2;
   return mesh;
+}
+
+/**
+ * 컷씬이 아닌 평상시 랠리 화면에서 쓰는 가벼운 히트 스파크. CutsceneContext 없이 scene에 직접 붙이고,
+ * 애니메이션이 끝나면 스스로 지운다 (스매시처럼 강한 샷은 더 크고 진하게).
+ */
+export function spawnHitSpark(scene: THREE.Scene, at: THREE.Vector3, strong = false): void {
+  const count = strong ? 18 : 9;
+  const spread = strong ? 1.4 : 0.8;
+  const positions = new Float32Array(count * 3);
+  const velocities: THREE.Vector3[] = [];
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = at.x;
+    positions[i * 3 + 1] = at.y;
+    positions[i * 3 + 2] = at.z;
+    const theta = Math.random() * Math.PI * 2;
+    const r = spread * (0.4 + Math.random() * 0.6);
+    velocities.push(new THREE.Vector3(Math.cos(theta) * r, Math.random() * r * 0.8, Math.sin(theta) * r));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({
+    color: strong ? 0xffcf5c : 0xffffff,
+    map: getSpriteTexture("spark"),
+    size: strong ? 0.14 : 0.09,
+    transparent: true,
+    opacity: 1,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const points = new THREE.Points(geo, mat);
+  scene.add(points);
+  const posAttr = geo.getAttribute("position") as THREE.BufferAttribute;
+  const proxy = { t: 0 };
+  gsap.to(proxy, {
+    t: 1,
+    duration: strong ? 0.35 : 0.22,
+    ease: "power2.out",
+    onUpdate: () => {
+      const arr = posAttr.array as Float32Array;
+      for (let i = 0; i < count; i++) {
+        arr[i * 3] = at.x + velocities[i]!.x * proxy.t;
+        arr[i * 3 + 1] = at.y + velocities[i]!.y * proxy.t;
+        arr[i * 3 + 2] = at.z + velocities[i]!.z * proxy.t;
+      }
+      posAttr.needsUpdate = true;
+      mat.opacity = 1 - proxy.t;
+    },
+    onComplete: () => {
+      scene.remove(points);
+      geo.dispose();
+      mat.dispose();
+    },
+  });
 }
 
 export function cameraShake(camera: THREE.Camera, magnitude = 0.2, duration = 0.3): void {

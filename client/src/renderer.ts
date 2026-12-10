@@ -5,6 +5,7 @@ import { ShuttlecockView } from "./shuttlecock.js";
 import { SfxEngine } from "./audio.js";
 import { Hud } from "./hud.js";
 import { CutsceneDirector, type QualityLevel } from "./cutscenes/director.js";
+import { spawnHitSpark } from "./cutscenes/fx.js";
 
 function other(side: PlayerSide): PlayerSide {
   return side === "home" ? "away" : "home";
@@ -61,6 +62,7 @@ export class MatchRenderer {
   private glRenderer: THREE.WebGLRenderer;
   private wallGroup: THREE.Group;
   private freezeRing: THREE.Mesh;
+  private scene: THREE.Scene;
 
   constructor(
     scene: THREE.Scene,
@@ -74,6 +76,7 @@ export class MatchRenderer {
     this.camera = camera;
     this.localSide = localSide;
     this.glRenderer = glRenderer;
+    this.scene = scene;
 
     if (localSide === "home") {
       camera.position.set(0, 3.4, -9.5);
@@ -175,7 +178,9 @@ export class MatchRenderer {
                 ? "drive"
                 : "forehand";
         this.setAnim(ev.side, anim);
-        if (ev.shotType === "smash" || ev.shotType === "jumpSmash") {
+        const isStrong = ev.shotType === "smash" || ev.shotType === "jumpSmash";
+        spawnHitSpark(this.scene, this.shuttleView.group.position, isStrong);
+        if (isStrong) {
           this.sfx.smash();
           this.shakeTimer = 0.15;
         } else {
