@@ -17,6 +17,7 @@
     "lint": "eslint . --ext .ts,.tsx",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "qa:shots": "node qa/run-shots.mjs",
     "deploy": "node deploy/deploy.mjs"
   },
   "devDependencies": {
